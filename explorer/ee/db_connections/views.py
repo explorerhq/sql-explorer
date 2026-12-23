@@ -1,7 +1,7 @@
 import logging
 from django.views.generic import ListView, DetailView, CreateView, UpdateView, DeleteView, TemplateView
 from django.views import View
-from django.http import JsonResponse, HttpResponse
+from django.http import Http404, HttpResponse, JsonResponse
 from django.urls import reverse_lazy
 from django.db.utils import OperationalError, DatabaseError
 from explorer.models import DatabaseConnection
@@ -11,6 +11,7 @@ from explorer.ee.db_connections.utils import (
 )
 from explorer.ee.db_connections.create_sqlite import parse_to_sqlite
 from explorer.schema import clear_schema_cache
+from explorer import app_settings
 from explorer.app_settings import EXPLORER_MAX_UPLOAD_SIZE
 from explorer.ee.db_connections.forms import DatabaseConnectionForm, MISSING_DRIVER
 from explorer.utils import delete_from_s3
@@ -22,7 +23,14 @@ from explorer.ee.db_connections.mime import is_sqlite
 logger = logging.getLogger(__name__)
 
 
-class UploadDbView(PermissionRequiredMixin, View):
+class DbConnectionsEnabledMixin:
+    def dispatch(self, request, *args, **kwargs):
+        if not app_settings.db_connections_enabled():
+            raise Http404
+        return super().dispatch(request, *args, **kwargs)
+
+
+class UploadDbView(DbConnectionsEnabledMixin, PermissionRequiredMixin, View):
 
     permission_required = "connections_permission"
 
@@ -80,20 +88,24 @@ class UploadDbView(PermissionRequiredMixin, View):
             return JsonResponse({"error": "No file provided"}, status=400)
 
 
-class DatabaseConnectionsListView(PermissionRequiredMixin, ExplorerContextMixin, ListView):
+class DatabaseConnectionsListView(DbConnectionsEnabledMixin, PermissionRequiredMixin, ExplorerContextMixin, ListView):
 
     permission_required = "connections_permission"
     template_name = "connections/connections.html"
     model = DatabaseConnection
 
 
-class DatabaseConnectionDetailView(PermissionRequiredMixin, ExplorerContextMixin, DetailView):
+class DatabaseConnectionDetailView(
+    DbConnectionsEnabledMixin, PermissionRequiredMixin, ExplorerContextMixin, DetailView
+):
     permission_required = "connections_permission"
     model = DatabaseConnection
     template_name = "connections/database_connection_detail.html"
 
 
-class DatabaseConnectionCreateView(PermissionRequiredMixin, ExplorerContextMixin, CreateView):
+class DatabaseConnectionCreateView(
+    DbConnectionsEnabledMixin, PermissionRequiredMixin, ExplorerContextMixin, CreateView
+):
     permission_required = "connections_permission"
     model = DatabaseConnection
     form_class = DatabaseConnectionForm
@@ -101,7 +113,7 @@ class DatabaseConnectionCreateView(PermissionRequiredMixin, ExplorerContextMixin
     success_url = reverse_lazy("explorer_connections")
 
 
-class DatabaseConnectionUploadCreateView(TemplateView):
+class DatabaseConnectionUploadCreateView(DbConnectionsEnabledMixin, TemplateView):
     template_name = "connections/connection_upload.html"
 
     def get_context_data(self, **kwargs):
@@ -111,7 +123,9 @@ class DatabaseConnectionUploadCreateView(TemplateView):
         return context
 
 
-class DatabaseConnectionUpdateView(PermissionRequiredMixin, ExplorerContextMixin, UpdateView):
+class DatabaseConnectionUpdateView(
+    DbConnectionsEnabledMixin, PermissionRequiredMixin, ExplorerContextMixin, UpdateView
+):
     permission_required = "connections_permission"
     model = DatabaseConnection
     form_class = DatabaseConnectionForm
@@ -119,7 +133,7 @@ class DatabaseConnectionUpdateView(PermissionRequiredMixin, ExplorerContextMixin
     success_url = reverse_lazy("explorer_connections")
 
 
-class DatabaseConnectionDeleteView(PermissionRequiredMixin, DeleteView):
+class DatabaseConnectionDeleteView(DbConnectionsEnabledMixin, PermissionRequiredMixin, DeleteView):
     permission_required = "connections_permission"
     model = DatabaseConnection
     template_name = "connections/database_connection_confirm_delete.html"
@@ -132,7 +146,7 @@ class DatabaseConnectionDeleteView(PermissionRequiredMixin, DeleteView):
         return super().delete(request, *args, **kwargs)
 
 
-class DatabaseConnectionRefreshView(PermissionRequiredMixin, View):
+class DatabaseConnectionRefreshView(DbConnectionsEnabledMixin, PermissionRequiredMixin, View):
 
     permission_required = "connections_permission"
     success_url = reverse_lazy("explorer_connections")
@@ -148,7 +162,7 @@ class DatabaseConnectionRefreshView(PermissionRequiredMixin, View):
         return HttpResponse(content_type="text/plain", content=message)
 
 
-class DatabaseConnectionValidateView(PermissionRequiredMixin, View):
+class DatabaseConnectionValidateView(DbConnectionsEnabledMixin, PermissionRequiredMixin, View):
 
     permission_required = "connections_permission"
 
