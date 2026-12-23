@@ -11,9 +11,11 @@
                     <p class="lead text-muted">
                         First things first, in order to create queries and start exploring, you'll need to:
                     </p>
+                    {% if db_connections_enabled and can_manage_connections %}
                     <p class="mb-4">
                         <a href="{% url 'explorer_connections' %}" class="btn btn-secondary btn-lg">Create a Connection</a>
                     </p>
+                    {% endif %}
                     <p class="text-muted">
                         Need help? Check out the <a href="https://django-sql-explorer.readthedocs.io/en/latest/" class="text-decoration-underline">documentation</a>{% if hosted %} or <a href="mailto:support@sqlexplorer.io" class="text-decoration-underline">contact support</a>{% endif %}.
                     </p>

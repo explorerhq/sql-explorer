@@ -1299,6 +1299,34 @@ class SimpleViewTests(TestCase):
         response = self.client.get(reverse("explorer_upload_create"))
         self.assertEqual(response.status_code, 200)
 
+    def test_database_connections_disabled_returns_404(self):
+        with patch("explorer.app_settings.EXPLORER_DB_CONNECTIONS_ENABLED", False):
+            for url in (
+                reverse("explorer_connections"),
+                reverse("explorer_connection_create"),
+                reverse("explorer_connection_detail", args=[self.connection.pk]),
+                reverse("explorer_connection_update", args=[self.connection.pk]),
+                reverse("explorer_connection_delete", args=[self.connection.pk]),
+                reverse("explorer_upload_create"),
+                reverse("explorer_connection_refresh", args=[self.connection.pk]),
+            ):
+                response = self.client.get(url)
+                self.assertEqual(response.status_code, 404, msg=url)
+
+            self.assertEqual(self.client.post(reverse("explorer_upload")).status_code, 404)
+            self.assertEqual(self.client.post(reverse("explorer_connection_validate")).status_code, 404)
+
+    def test_connections_nav_hidden_when_disabled(self):
+        with patch("explorer.app_settings.EXPLORER_DB_CONNECTIONS_ENABLED", False):
+            response = self.client.get(reverse("explorer_index"))
+            self.assertEqual(response.status_code, 200)
+            self.assertNotContains(response, reverse("explorer_connections"))
+
+        with patch("explorer.app_settings.EXPLORER_DB_CONNECTIONS_ENABLED", True):
+            response = self.client.get(reverse("explorer_index"))
+            self.assertEqual(response.status_code, 200)
+            self.assertContains(response, reverse("explorer_connections"))
+
     def test_table_description_list_view(self):
         td = TableDescription(database_connection=default_db_connection(), table_name="foo", description="annotated")
         td.save()
