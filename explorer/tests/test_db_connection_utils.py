@@ -9,7 +9,8 @@ from django.db import DatabaseError
 from explorer.models import DatabaseConnection
 from unittest.mock import patch, MagicMock
 from explorer.ee.db_connections.utils import (
-    pandas_to_sqlite
+    pandas_to_sqlite,
+    upload_sqlite,
 )
 
 
@@ -117,6 +118,52 @@ class TestPandasToSQLite(TestCase):
         finally:
             con.close()
             os.remove(temp_db_path)
+
+
+class TestUploadSqlite(TestCase):
+
+    @patch("explorer.utils.get_s3_bucket")
+    def test_upload_sqlite_default_sse(self, mock_get_s3_bucket):
+        mock_s3 = MagicMock()
+        mock_get_s3_bucket.return_value = mock_s3
+
+        with patch("explorer.app_settings.S3_SERVER_SIDE_ENCRYPTION", "AES256"):
+            upload_sqlite(b"data", "user/test.db")
+
+        mock_s3.put_object.assert_called_once_with(
+            Key="user/test.db",
+            Body=b"data",
+            ServerSideEncryption="AES256",
+        )
+
+    @patch("explorer.utils.get_s3_bucket")
+    def test_upload_sqlite_disabled_sse(self, mock_get_s3_bucket):
+        mock_s3 = MagicMock()
+        mock_get_s3_bucket.return_value = mock_s3
+
+        for value in (None, ""):
+            mock_s3.put_object.reset_mock()
+            with patch("explorer.app_settings.S3_SERVER_SIDE_ENCRYPTION", value):
+                upload_sqlite(b"data", "user/test.db")
+
+            mock_s3.put_object.assert_called_once_with(
+                Key="user/test.db",
+                Body=b"data",
+            )
+
+    @patch("explorer.utils.get_s3_bucket")
+    def test_upload_sqlite_custom_sse(self, mock_get_s3_bucket):
+        mock_s3 = MagicMock()
+        mock_get_s3_bucket.return_value = mock_s3
+
+        with patch("explorer.app_settings.S3_SERVER_SIDE_ENCRYPTION", "aws:kms"):
+            upload_sqlite(b"data", "user/test.db")
+
+        mock_s3.put_object.assert_called_once_with(
+            Key="user/test.db",
+            Body=b"data",
+            ServerSideEncryption="aws:kms",
+        )
 
     def test_cant_create_connection_for_unregistered_django_alias(self):
         conn = DatabaseConnection(alias="not_registered", engine=DatabaseConnection.DJANGO)

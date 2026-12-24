@@ -287,6 +287,19 @@ To be able to access your s3 objects in all regions through presigned urls, expl
    EXPLORER_S3_SIGNATURE_VERSION = 's3v4'
 
 
+S3 server-side encryption
+**************************
+
+Server-side encryption algorithm passed to ``put_object`` when uploading SQLite databases to S3.
+Defaults to ``'AES256'``. Set to ``None`` or ``''`` to disable server-side encryption for
+S3-compatible object storage providers that do not support it, or set to another supported
+algorithm such as ``'aws:kms'``.
+
+.. code-block:: python
+
+   EXPLORER_S3_SERVER_SIDE_ENCRYPTION = 'AES256'
+
+
 From email
 **********
 

@@ -16,9 +16,13 @@ def default_db_connection_id():
 
 # Uploading the same filename twice (from the same user) will overwrite the 'old' DB on S3
 def upload_sqlite(db_bytes, path):
+    from explorer import app_settings
     from explorer.utils import get_s3_bucket
     bucket = get_s3_bucket()
-    bucket.put_object(Key=path, Body=db_bytes, ServerSideEncryption="AES256")
+    kwargs = {"Key": path, "Body": db_bytes}
+    if app_settings.S3_SERVER_SIDE_ENCRYPTION:
+        kwargs["ServerSideEncryption"] = app_settings.S3_SERVER_SIDE_ENCRYPTION
+    bucket.put_object(**kwargs)
 
 
 # Aliases have the user_id appended to them so that if two users upload files with the same name
